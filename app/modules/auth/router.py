@@ -1,8 +1,10 @@
+import logging
 from typing import Annotated
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.modules.auth.dependencies import get_login_service, get_logout_service
 from app.modules.auth.exceptions import InvalidCredentials
@@ -13,6 +15,7 @@ from app.shared.security.context import UserContext
 from app.shared.security.dependencies import bearer_scheme, get_current_user
 from app.shared.security.tokens import decode_access_token
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["Autenticación"])
 
 
@@ -29,6 +32,12 @@ async def login(
             detail=str(error),
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
+    except SQLAlchemyError:
+        logger.exception("Database failure during login")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"message": "Error interno del servidor"},
+        ) from None
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

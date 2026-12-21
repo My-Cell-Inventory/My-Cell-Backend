@@ -1,6 +1,13 @@
-from pydantic import BaseModel, Field, SecretStr
+from typing import Annotated
+
+from pydantic import BaseModel, Field, SecretStr, StrictStr, StringConstraints
+
+DocumentNumber = Annotated[
+    StrictStr,
+    StringConstraints(strip_whitespace=True, pattern=r"^\d{6,20}$"),
+]
 
 
 class LoginRequest(BaseModel):
-    numero_documento: str = Field(min_length=6, max_length=20)
-    contrasena: SecretStr = Field(min_length=8)
+    numero_documento: DocumentNumber
+    contrasena: SecretStr = Field(min_length=8, max_length=128)

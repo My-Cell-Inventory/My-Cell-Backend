@@ -8,6 +8,7 @@ class UserSummary(BaseModel):
     nombre: str
     correo: str
     rol: str
+    is_principal: bool
 
 
 class LoginResponse(BaseModel):

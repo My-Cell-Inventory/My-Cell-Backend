@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from uuid import UUID
 
 import jwt
@@ -8,8 +8,11 @@ from app.config.settings import get_settings
 ALGORITHM = "HS256"
 
 
-def create_access_token(user_id: int, session_id: UUID) -> tuple[str, datetime]:
-    expires_at = datetime.now(UTC) + timedelta(minutes=get_settings().jwt_expiration)
+def create_access_token(
+    user_id: int,
+    session_id: UUID,
+    expires_at: datetime,
+) -> tuple[str, datetime]:
     token = jwt.encode(
         {"sub": str(user_id), "sid": str(session_id), "exp": expires_at},
         get_settings().jwt_secret.get_secret_value(),

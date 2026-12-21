@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.audit.repository.audit_repository import SqlAlchemyAuditRepository
 from app.modules.auth.repository.session_repository import SqlAlchemySessionRepository
 from app.modules.auth.repository.user_repository import SqlAlchemyUserRepository
 from app.modules.auth.service.impl.login_service_impl import (
@@ -19,6 +20,7 @@ def get_login_service(
     return LoginServiceImpl(
         users=SqlAlchemyUserRepository(session),
         sessions=SqlAlchemySessionRepository(session),
+        audit=SqlAlchemyAuditRepository(session),
         unit_of_work=SqlAlchemyUnitOfWork(session),
     )
 

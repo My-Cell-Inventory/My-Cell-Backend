@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from app.modules.audit.repository.audit_repository import AuditRepository
 from app.modules.auth.exceptions import InvalidCredentials
 from app.modules.auth.repository.session_repository import SessionRepository
 from app.modules.auth.repository.user_repository import UserRepository
@@ -15,18 +16,26 @@ class LoginServiceImpl:
         self,
         users: UserRepository,
         sessions: SessionRepository,
+        audit: AuditRepository,
         unit_of_work: SqlAlchemyUnitOfWork,
     ) -> None:
         self.users = users
         self.sessions = sessions
+        self.audit = audit
         self.unit_of_work = unit_of_work
 
     async def execute(self, body: LoginRequest) -> LoginResponse:
         async with self.unit_of_work.transaction():
             user = await self.users.get_by_document(body.numero_documento)
-            if user is None or not verify_password(
-                body.contrasena.get_secret_value(), user.password_hash
-            ):
+            if user is None:
+                raise InvalidCredentials()
+            try:
+                password_matches = verify_password(
+                    body.contrasena.get_secret_value(), user.password_hash
+                )
+            except (TypeError, ValueError):
+                password_matches = False
+            if not password_matches:
                 raise InvalidCredentials()
             role_row = await self.users.get_role(user.user_id)
             if role_row is None:
@@ -38,8 +47,13 @@ class LoginServiceImpl:
             elif role.name == "manager":
                 modules = await self.users.get_role_modules(role.role_id)
             session = await self.sessions.create(user.user_id)
+            await self.audit.record_login(user.user_id)
 
-        token, expires_at = create_access_token(user.user_id, session.session_id)
+        token, expires_at = create_access_token(
+            user.user_id,
+            session.session_id,
+            session.expires_at,
+        )
         return LoginResponse(
             access_token=token,
             expires_at=expires_at,
@@ -48,6 +62,7 @@ class LoginServiceImpl:
                 nombre=f"{user.first_names} {user.last_names}",
                 correo=user.email,
                 rol=role.name,
+                is_principal=user_role.is_principal,
             ),
             modulos=sorted(modules),
         )

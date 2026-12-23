@@ -8,3 +8,11 @@ class AuditService(Protocol):
     async def list_entries(
         self, context: UserContext, store_id: int | None, limit: int, offset: int
     ) -> list[AuditLogResponse]: ...
+
+    async def register(
+        self,
+        user_id: int,
+        store_id: int | None,
+        action_code: str,
+        detail: str,
+    ) -> None: ...

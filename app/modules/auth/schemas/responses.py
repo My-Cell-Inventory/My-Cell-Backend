@@ -17,3 +17,18 @@ class LoginResponse(BaseModel):
     expires_at: datetime
     usuario: UserSummary
     modulos: list[str]
+
+
+class LogoutResponse(BaseModel):
+    message: str = "Sesión cerrada"
+
+
+class CurrentUserResponse(BaseModel):
+    usuario: UserSummary
+    modulos: list[str]
+    expires_at: datetime
+
+
+class RefreshResponse(BaseModel):
+    access_token: str
+    expires_at: datetime

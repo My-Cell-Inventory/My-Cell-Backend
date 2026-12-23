@@ -53,3 +53,17 @@ docker compose down
 - Salud del proceso: `http://localhost:8000/health`
 - Conexión a PostgreSQL: `http://localhost:8000/ready`
 - OpenAPI: `http://localhost:8000/docs`
+
+## Configuración de correo SMTP
+
+El backend usa Gmail por SMTP con STARTTLS. Define estas variables en `.env`:
+
+```dotenv
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+MAIL_USERNAME=correo_del_sistema@gmail.com
+MAIL_APP_PASSWORD=contraseña_de_aplicación
+```
+
+`MAIL_APP_PASSWORD` debe ser la contraseña de aplicación de 16 caracteres de
+Google, sin espacios. No publiques `.env` ni subas credenciales a Git.

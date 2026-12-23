@@ -2,9 +2,9 @@ from datetime import UTC, datetime
 from typing import Protocol
 
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.audit.exceptions import AuditActionNotFound
 from app.modules.audit.models.audit_log import ActionType, AuditLog
 
 
@@ -12,7 +12,13 @@ class AuditRepository(Protocol):
     async def list_entries(
         self, store_id: int | None, limit: int, offset: int
     ) -> list[tuple[AuditLog, ActionType]]: ...
-    async def record_login(self, user_id: int) -> None: ...
+    async def record(
+        self,
+        user_id: int,
+        store_id: int | None,
+        action_code: str,
+        detail: str,
+    ) -> None: ...
 
 
 class SqlAlchemyAuditRepository:
@@ -34,25 +40,25 @@ class SqlAlchemyAuditRepository:
         rows = await self.session.execute(query)
         return [(row[0], row[1]) for row in rows.all()]
 
-    async def record_login(self, user_id: int) -> None:
-        action_code = "identity.login"
-        statement = (
-            pg_insert(ActionType)
-            .values(code=action_code, description="Successful user login")
-            .on_conflict_do_nothing(index_elements=[ActionType.code])
-        )
-        await self.session.execute(statement)
+    async def record(
+        self,
+        user_id: int,
+        store_id: int | None,
+        action_code: str,
+        detail: str,
+    ) -> None:
         action_type_id = await self.session.scalar(
             select(ActionType.action_type_id).where(ActionType.code == action_code)
         )
         if action_type_id is None:
-            raise RuntimeError("No se pudo obtener el tipo de acción de login")
+            raise AuditActionNotFound(action_code)
 
         self.session.add(
             AuditLog(
                 user_id=user_id,
+                store_id=store_id,
                 action_type_id=action_type_id,
-                detail="Inicio de sesión exitoso",
+                detail=detail,
                 recorded_at=datetime.now(UTC),
             )
         )

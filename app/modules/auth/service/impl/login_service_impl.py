@@ -1,6 +1,7 @@
+from datetime import datetime
 from uuid import UUID
 
-from app.modules.audit.repository.audit_repository import AuditRepository
+from app.modules.audit.service.audit_service import AuditService
 from app.modules.auth.exceptions import InvalidCredentials
 from app.modules.auth.repository.session_repository import SessionRepository
 from app.modules.auth.repository.user_repository import UserRepository
@@ -16,7 +17,7 @@ class LoginServiceImpl:
         self,
         users: UserRepository,
         sessions: SessionRepository,
-        audit: AuditRepository,
+        audit: AuditService,
         unit_of_work: SqlAlchemyUnitOfWork,
     ) -> None:
         self.users = users
@@ -47,7 +48,12 @@ class LoginServiceImpl:
             elif role.name == "manager":
                 modules = await self.users.get_role_modules(role.role_id)
             session = await self.sessions.create(user.user_id)
-            await self.audit.record_login(user.user_id)
+            await self.audit.register(
+                user.user_id,
+                None,
+                "identity.login",
+                "Inicio de sesión exitoso",
+            )
 
         token, expires_at = create_access_token(
             user.user_id,
@@ -72,11 +78,34 @@ class LogoutServiceImpl:
     def __init__(
         self,
         sessions: SessionRepository,
+        audit: AuditService,
+        unit_of_work: SqlAlchemyUnitOfWork,
+    ) -> None:
+        self.sessions = sessions
+        self.audit = audit
+        self.unit_of_work = unit_of_work
+
+    async def execute(self, session_id: UUID, user_id: int) -> None:
+        async with self.unit_of_work.transaction():
+            closed = await self.sessions.close(session_id, "logout")
+            if closed:
+                await self.audit.register(
+                    user_id,
+                    None,
+                    "identity.logout",
+                    "Sesión cerrada",
+                )
+
+
+class RefreshServiceImpl:
+    def __init__(
+        self,
+        sessions: SessionRepository,
         unit_of_work: SqlAlchemyUnitOfWork,
     ) -> None:
         self.sessions = sessions
         self.unit_of_work = unit_of_work
 
-    async def execute(self, session_id: UUID) -> None:
+    async def execute(self, session_id: UUID, user_id: int) -> datetime:
         async with self.unit_of_work.transaction():
-            await self.sessions.close(session_id, "logout")
+            return await self.sessions.refresh(session_id, user_id)

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -10,4 +11,8 @@ class LoginService(Protocol):
 
 
 class LogoutService(Protocol):
-    async def execute(self, session_id: UUID) -> None: ...
+    async def execute(self, session_id: UUID, user_id: int) -> None: ...
+
+
+class RefreshService(Protocol):
+    async def execute(self, session_id: UUID, user_id: int) -> datetime: ...

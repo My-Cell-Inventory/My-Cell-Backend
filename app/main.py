@@ -17,6 +17,7 @@ from app.modules.reports.router import router as reports_router
 from app.modules.sales.router import router as sales_router
 from app.modules.stock_control.router import router as stock_control_router
 from app.modules.stores.router import router as stores_router
+from app.modules.users.router import router as users_router
 from app.shared.database import dispose_engine
 
 
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
         sales_router,
         stock_control_router,
         stores_router,
+        users_router,
     ):
         application.include_router(router)
 

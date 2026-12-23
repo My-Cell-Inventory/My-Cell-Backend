@@ -11,8 +11,9 @@ from app.modules.auth.models.identity import Session
 
 class SessionRepository(Protocol):
     async def create(self, user_id: int) -> Session: ...
-    async def close(self, session_id: UUID, reason: str) -> None: ...
+    async def close(self, session_id: UUID, reason: str) -> bool: ...
     async def get_active(self, session_id: UUID, user_id: int) -> Session | None: ...
+    async def refresh(self, session_id: UUID, user_id: int) -> datetime: ...
 
 
 class SqlAlchemySessionRepository:
@@ -31,7 +32,7 @@ class SqlAlchemySessionRepository:
         await self.session.flush()
         return item
 
-    async def close(self, session_id: UUID, reason: str) -> None:
+    async def close(self, session_id: UUID, reason: str) -> bool:
         item = await self.session.scalar(
             select(Session)
             .where(Session.session_id == session_id, Session.deleted_at.is_(None))
@@ -40,6 +41,8 @@ class SqlAlchemySessionRepository:
         if item is not None and item.closed_at is None:
             item.closed_at = datetime.now(UTC)
             item.close_reason = reason
+            return True
+        return False
 
     async def get_active(self, session_id: UUID, user_id: int) -> Session | None:
         return await self.session.scalar(
@@ -51,3 +54,22 @@ class SqlAlchemySessionRepository:
                 Session.deleted_at.is_(None),
             )
         )
+
+    async def refresh(self, session_id: UUID, user_id: int) -> datetime:
+        item = await self.session.scalar(
+            select(Session)
+            .where(
+                Session.session_id == session_id,
+                Session.user_id == user_id,
+                Session.closed_at.is_(None),
+                Session.deleted_at.is_(None),
+            )
+            .with_for_update()
+        )
+        if item is None:
+            raise ValueError("Sesión inválida")
+        now = datetime.now(UTC)
+        item.last_activity_at = now
+        item.expires_at = now + timedelta(minutes=get_settings().jwt_expiration)
+        await self.session.flush()
+        return item.expires_at
